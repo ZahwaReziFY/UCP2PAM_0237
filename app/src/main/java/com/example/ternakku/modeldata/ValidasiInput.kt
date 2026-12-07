@@ -53,11 +53,11 @@ fun DetailHewan.validasi(): ErrorHewan {
     return ErrorHewan(
         nama = when {
             n.isEmpty() -> null
-            n.length < 2 -> "Nama minimal 2 karakter"
-            n.length > 50 -> "Nama maksimal 50 karakter"
-            n.none { it.isLetter() } -> "Nama harus mengandung huruf, tidak boleh hanya angka"
             !n.all { it.isLetterOrDigit() || it == ' ' || it == '-' } ->
                 "Nama hanya boleh huruf, angka, spasi, dan tanda -"
+            n.none { it.isLetter() } -> "Nama harus mengandung huruf, tidak boleh hanya angka"
+            n.length < 2 -> "Nama minimal 2 karakter"
+            n.length > 50 -> "Nama maksimal 50 karakter"
             else -> null
         },
         jenis = when {
