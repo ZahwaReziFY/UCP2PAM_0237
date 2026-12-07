@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ternakku.modeldata.DataHewan
+import com.example.ternakku.modeldata.kategoriJenis
 import com.example.ternakku.repositori.RepositoryAuth
 import com.example.ternakku.repositori.RepositoryDataHewan
 import com.example.ternakku.repositori.SesiBerakhirException
@@ -34,6 +35,13 @@ class HomeViewModel(
     var kataKunci by mutableStateOf("")
         private set
 
+    // Filter dashboard, null = semua
+    var filterStatus by mutableStateOf<String?>(null)
+        private set
+
+    var filterJenis by mutableStateOf<String?>(null)
+        private set
+
     // Pesan singkat untuk Snackbar (misal: "Data hewan berhasil dihapus")
     var pesanSnackbar by mutableStateOf<String?>(null)
         private set
@@ -46,9 +54,16 @@ class HomeViewModel(
         .map { it.orEmpty() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
+    val adaFilter: Boolean
+        get() = kataKunci.isNotBlank() || filterStatus != null || filterJenis != null
+
     fun loadHewan() {
         viewModelScope.launch {
-            listHewan = StatusUiHewan.Loading
+            // Spinner layar penuh hanya saat data belum pernah tampil,
+            // supaya dashboard tidak berkedip setiap kali dimuat ulang
+            if (listHewan !is StatusUiHewan.Success) {
+                listHewan = StatusUiHewan.Loading
+            }
             listHewan = try {
                 StatusUiHewan.Success(repositoryDataHewan.getDataHewan())
             } catch (e: SesiBerakhirException) {
@@ -64,12 +79,30 @@ class HomeViewModel(
         kataKunci = kata
     }
 
+    fun updateFilterStatus(status: String?) {
+        filterStatus = status
+    }
+
+    // Ketuk chip jenis yang sama sekali lagi untuk membatalkan filternya
+    fun updateFilterJenis(jenis: String?) {
+        filterJenis = if (jenis == filterJenis) null else jenis
+    }
+
+    fun resetFilter() {
+        kataKunci = ""
+        filterStatus = null
+        filterJenis = null
+    }
+
     fun saringHewan(daftar: List<DataHewan>): List<DataHewan> {
         val kunci = kataKunci.trim()
-        if (kunci.isEmpty()) return daftar
-        return daftar.filter {
-            it.nama.contains(kunci, ignoreCase = true) ||
-                    it.jenis.contains(kunci, ignoreCase = true)
+        return daftar.filter { hewan ->
+            val cocokKata = kunci.isEmpty() ||
+                    hewan.nama.contains(kunci, ignoreCase = true) ||
+                    hewan.jenis.contains(kunci, ignoreCase = true)
+            val cocokStatus = filterStatus == null || hewan.status == filterStatus
+            val cocokJenis = filterJenis == null || kategoriJenis(hewan.jenis) == filterJenis
+            cocokKata && cocokStatus && cocokJenis
         }
     }
 
