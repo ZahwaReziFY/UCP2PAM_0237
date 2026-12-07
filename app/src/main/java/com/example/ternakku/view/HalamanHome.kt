@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +26,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,12 +52,15 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ternakku.R
 import com.example.ternakku.modeldata.DataHewan
+import com.example.ternakku.modeldata.ikonJenis
+import com.example.ternakku.modeldata.kategoriJenis
 import com.example.ternakku.ui.theme.CoklatTanah
 import com.example.ternakku.ui.theme.CoklatTua
 import com.example.ternakku.ui.theme.KremTerang
@@ -65,6 +71,8 @@ import com.example.ternakku.uicontroller.route.DestinasiHome
 import com.example.ternakku.viewmodel.HomeViewModel
 import com.example.ternakku.viewmodel.PenyediaViewModel
 import com.example.ternakku.viewmodel.StatusUiHewan
+import java.text.NumberFormat
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,29 +146,26 @@ fun HomeScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         LatarTernakBox(modifier = Modifier.padding(innerPadding)) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Text(
-                    text = if (username.isNotBlank()) "Halo, $username!" else "Halo!",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = KremTerang,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)
+            when (val status = viewModel.listHewan) {
+                is StatusUiHewan.Loading -> OnLoading()
+                is StatusUiHewan.Error -> OnError(
+                    pesan = status.pesan,
+                    retryAction = viewModel::loadHewan
                 )
-                KolomPencarian(
+                is StatusUiHewan.Success -> DashboardHewan(
+                    semuaHewan = status.hewan,
+                    hewanTampil = viewModel.saringHewan(status.hewan),
+                    username = username,
                     kataKunci = viewModel.kataKunci,
+                    filterStatus = viewModel.filterStatus,
+                    filterJenis = viewModel.filterJenis,
+                    adaFilter = viewModel.adaFilter,
                     onKataKunciChange = viewModel::updateKataKunci,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                )
-                HomeStatus(
-                    statusUi = viewModel.listHewan,
-                    kataKunci = viewModel.kataKunci,
-                    saringHewan = viewModel::saringHewan,
-                    retryAction = viewModel::loadHewan,
+                    onFilterStatus = viewModel::updateFilterStatus,
+                    onFilterJenis = viewModel::updateFilterJenis,
+                    onResetFilter = viewModel::resetFilter,
                     onDetailClick = onDetailClick,
-                    onDeleteClick = { hewanAkanDihapus = it },
-                    modifier = Modifier.weight(1f)
+                    onDeleteClick = { hewanAkanDihapus = it }
                 )
             }
         }
@@ -201,6 +206,235 @@ fun HomeScreen(
     }
 }
 
+// Seluruh isi Home dalam satu daftar yang bisa di-scroll
+@Composable
+fun DashboardHewan(
+    semuaHewan: List<DataHewan>,
+    hewanTampil: List<DataHewan>,
+    username: String,
+    kataKunci: String,
+    filterStatus: String?,
+    filterJenis: String?,
+    adaFilter: Boolean,
+    onKataKunciChange: (String) -> Unit,
+    onFilterStatus: (String?) -> Unit,
+    onFilterJenis: (String?) -> Unit,
+    onResetFilter: () -> Unit,
+    onDetailClick: (Int) -> Unit,
+    onDeleteClick: (DataHewan) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Column {
+                Text(
+                    text = if (username.isNotBlank()) "Halo, $username! 👋" else "Halo! 👋",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = KremTerang
+                )
+                Text(
+                    text = "Pantau dan kelola katalog ternakmu",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = KremTerang
+                )
+            }
+        }
+
+        item { RingkasanKatalog(semuaHewan = semuaHewan) }
+
+        item {
+            KolomPencarian(
+                kataKunci = kataKunci,
+                onKataKunciChange = onKataKunciChange,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        item { FilterStatusChips(filterStatus = filterStatus, onFilterStatus = onFilterStatus) }
+
+        if (semuaHewan.isNotEmpty()) {
+            item {
+                FilterJenisChips(
+                    semuaHewan = semuaHewan,
+                    filterJenis = filterJenis,
+                    onFilterJenis = onFilterJenis
+                )
+            }
+        }
+
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Menampilkan ${hewanTampil.size} dari ${semuaHewan.size} hewan",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CoklatTua,
+                    modifier = Modifier.weight(1f)
+                )
+                if (adaFilter) {
+                    TextButton(onClick = onResetFilter) { Text("Reset filter") }
+                }
+            }
+        }
+
+        if (hewanTampil.isEmpty()) {
+            item {
+                Text(
+                    text = if (semuaHewan.isEmpty()) stringResource(R.string.deskripsi_no_item)
+                    else "Tidak ada hewan yang cocok dengan filter",
+                    textAlign = TextAlign.Center,
+                    color = CoklatTua,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp)
+                )
+            }
+        } else {
+            items(items = hewanTampil, key = { it.id }) { hewan ->
+                HewanCard(
+                    hewan = hewan,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onDetailClick(hewan.id) },
+                    onDeleteClick = { onDeleteClick(hewan) }
+                )
+            }
+        }
+    }
+}
+
+// Kartu ringkasan: total, tersedia, terjual, dan nilai stok
+@Composable
+fun RingkasanKatalog(semuaHewan: List<DataHewan>, modifier: Modifier = Modifier) {
+    val tersedia = semuaHewan.count { it.status == "tersedia" }
+    val terjual = semuaHewan.count { it.status == "terjual" }
+    val nilaiStok = semuaHewan
+        .filter { it.status == "tersedia" }
+        .sumOf { it.harga.toLong() }
+    val nilaiStokTeks = "Rp " + NumberFormat
+        .getNumberInstance(Locale.forLanguageTag("id-ID"))
+        .format(nilaiStok)
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            KartuRingkasan("📋", "Total", semuaHewan.size, Modifier.weight(1f))
+            KartuRingkasan("✅", "Tersedia", tersedia, Modifier.weight(1f))
+            KartuRingkasan("🤝", "Terjual", terjual, Modifier.weight(1f))
+        }
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = KremTerang),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "💰 Nilai stok tersedia",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CoklatTanah,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = nilaiStokTeks,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = CoklatTua
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun KartuRingkasan(ikon: String, judul: String, jumlah: Int, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = KuningKartu),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(text = ikon, style = MaterialTheme.typography.titleLarge)
+            Text(
+                text = jumlah.toString(),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = CoklatTua
+            )
+            Text(text = judul, style = MaterialTheme.typography.labelMedium, color = CoklatTanah)
+        }
+    }
+}
+
+// Chip filter status: Semua / Tersedia / Terjual
+@Composable
+fun FilterStatusChips(
+    filterStatus: String?,
+    onFilterStatus: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val pilihan = listOf(null to "Semua", "tersedia" to "Tersedia", "terjual" to "Terjual")
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        pilihan.forEach { (nilai, label) ->
+            ChipTernak(label = label, dipilih = filterStatus == nilai) { onFilterStatus(nilai) }
+        }
+    }
+}
+
+// Chip filter jenis, dibuat dari jenis yang ada di data, lengkap dengan jumlahnya
+@Composable
+fun FilterJenisChips(
+    semuaHewan: List<DataHewan>,
+    filterJenis: String?,
+    onFilterJenis: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val jumlahPerJenis = semuaHewan.groupingBy { kategoriJenis(it.jenis) }.eachCount()
+    LazyRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            ChipTernak(label = "🐾 Semua jenis", dipilih = filterJenis == null) { onFilterJenis(null) }
+        }
+        items(jumlahPerJenis.keys.sorted()) { jenis ->
+            ChipTernak(
+                label = "${ikonJenis(jenis)} $jenis (${jumlahPerJenis[jenis]})",
+                dipilih = filterJenis == jenis
+            ) { onFilterJenis(jenis) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChipTernak(label: String, dipilih: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = dipilih,
+        onClick = onClick,
+        label = { Text(label) },
+        shape = RoundedCornerShape(50),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = KremTerang,
+            labelColor = CoklatTua,
+            selectedContainerColor = CoklatTanah,
+            selectedLabelColor = KremTerang
+        )
+    )
+}
+
 @Composable
 fun KolomPencarian(
     kataKunci: String,
@@ -227,65 +461,6 @@ fun KolomPencarian(
         ),
         modifier = modifier
     )
-}
-
-@Composable
-fun HomeStatus(
-    statusUi: StatusUiHewan,
-    kataKunci: String,
-    saringHewan: (List<DataHewan>) -> List<DataHewan>,
-    retryAction: () -> Unit,
-    onDetailClick: (Int) -> Unit,
-    onDeleteClick: (DataHewan) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    when (statusUi) {
-        is StatusUiHewan.Loading -> OnLoading(modifier = modifier)
-        is StatusUiHewan.Error -> OnError(
-            pesan = statusUi.pesan,
-            retryAction = retryAction,
-            modifier = modifier
-        )
-        is StatusUiHewan.Success -> {
-            val hasilSaring = saringHewan(statusUi.hewan)
-            when {
-                statusUi.hewan.isEmpty() ->
-                    PesanKosong(stringResource(R.string.deskripsi_no_item), modifier)
-                hasilSaring.isEmpty() ->
-                    PesanKosong("Tidak ada hewan yang cocok dengan \"$kataKunci\"", modifier)
-                else -> HewanLayout(
-                    hewan = hasilSaring,
-                    onDetailClick = { onDetailClick(it.id) },
-                    onDeleteClick = onDeleteClick,
-                    modifier = modifier.fillMaxWidth()
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun HewanLayout(
-    hewan: List<DataHewan>,
-    modifier: Modifier = Modifier,
-    onDetailClick: (DataHewan) -> Unit = {},
-    onDeleteClick: (DataHewan) -> Unit = {}
-) {
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        items(items = hewan, key = { it.id }) { item ->
-            HewanCard(
-                hewan = item,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onDetailClick(item) },
-                onDeleteClick = { onDeleteClick(item) }
-            )
-        }
-    }
 }
 
 @Composable
