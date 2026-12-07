@@ -1,7 +1,9 @@
 package com.example.ternakku.view
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,9 +14,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -23,6 +30,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,9 +45,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ternakku.R
+import com.example.ternakku.modeldata.DAFTAR_JENIS_HEWAN
 import com.example.ternakku.modeldata.DetailHewan
 import com.example.ternakku.modeldata.ErrorHewan
 import com.example.ternakku.modeldata.UIStateHewan
+import com.example.ternakku.modeldata.ikonJenis
 import com.example.ternakku.ui.theme.CoklatTanah
 import com.example.ternakku.ui.theme.CoklatTua
 import com.example.ternakku.ui.theme.KremTerang
@@ -155,7 +168,6 @@ fun FormHewan(
     enabled: Boolean = true
 ) {
     val errorNama = errorHewan.nama
-    val errorJenis = errorHewan.jenis
     val errorHarga = errorHewan.harga
     val hargaAngka = detailHewan.harga.toIntOrNull()
 
@@ -173,7 +185,7 @@ fun FormHewan(
             value = detailHewan.nama,
             onValueChange = { onValueChange(detailHewan.copy(nama = it)) },
             label = { Text(stringResource(R.string.nama)) },
-            placeholder = { Text("Contoh: Sapi 01") },
+            placeholder = { Text("Contoh: Limousin 01") },
             isError = errorNama != null,
             supportingText = if (errorNama != null) {
                 { Text(errorNama) }
@@ -187,20 +199,10 @@ fun FormHewan(
             modifier = Modifier.fillMaxWidth()
         )
 
-        OutlinedTextField(
-            value = detailHewan.jenis,
-            onValueChange = { onValueChange(detailHewan.copy(jenis = it)) },
-            label = { Text(stringResource(R.string.jenis)) },
-            placeholder = { Text("Contoh: Sapi Limousin") },
-            isError = errorJenis != null,
-            supportingText = if (errorJenis != null) {
-                { Text(errorJenis) }
-            } else null,
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Words,
-                imeAction = ImeAction.Next
-            ),
-            singleLine = true,
+        PilihJenisHewan(
+            jenis = detailHewan.jenis,
+            onPilih = { onValueChange(detailHewan.copy(jenis = it)) },
+            pesanError = errorHewan.jenis,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth()
         )
@@ -259,6 +261,55 @@ fun FormHewan(
                 style = MaterialTheme.typography.bodySmall,
                 color = CoklatTanah
             )
+        }
+    }
+}
+
+// Dropdown jenis hewan: field diketuk -> daftar hewan ternak muncul
+@Composable
+fun PilihJenisHewan(
+    jenis: String,
+    onPilih: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    pesanError: String? = null,
+    enabled: Boolean = true
+) {
+    var terbuka by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier) {
+        OutlinedTextField(
+            value = if (jenis.isBlank()) "" else "${ikonJenis(jenis)}  $jenis",
+            onValueChange = {},
+            readOnly = true,
+            enabled = enabled,
+            label = { Text(stringResource(R.string.jenis)) },
+            trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) },
+            isError = pesanError != null,
+            supportingText = if (pesanError != null) {
+                { Text(pesanError) }
+            } else null,
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        // Lapisan transparen di atas field supaya ketukan membuka daftar
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable(enabled = enabled) { terbuka = true }
+        )
+        DropdownMenu(
+            expanded = terbuka,
+            onDismissRequest = { terbuka = false }
+        ) {
+            DAFTAR_JENIS_HEWAN.forEach { pilihan ->
+                DropdownMenuItem(
+                    text = { Text("${ikonJenis(pilihan)}  $pilihan") },
+                    onClick = {
+                        onPilih(pilihan)
+                        terbuka = false
+                    }
+                )
+            }
         }
     }
 }
