@@ -62,8 +62,7 @@ fun DetailHewan.validasi(): ErrorHewan {
         },
         jenis = when {
             j.isEmpty() -> null
-            j.length < 3 -> "Jenis minimal 3 karakter"
-            !j.all { it.isLetter() || it == ' ' } -> "Jenis hanya boleh berisi huruf"
+            j !in DAFTAR_JENIS_HEWAN -> "Pilih jenis hewan dari daftar"
             else -> null
         },
         tanggalLahir = when {
