@@ -23,7 +23,7 @@ class DefaultContainerApp(context: Context) : ContainerApp {
 
     // Emulator  : 10.0.2.2 = localhost laptop
     // HP fisik  : ganti dengan IP laptop, contoh "http://192.168.1.10:3000/api/v1/"
-    private val baseUrl = "http://10.0.2.2:3000/api/v1/"
+    private val baseUrl = "http://172.16.8.34:3000/api/v1/"
 
     override val preferensiSesi: PreferensiSesi = PreferensiSesi(context)
 
