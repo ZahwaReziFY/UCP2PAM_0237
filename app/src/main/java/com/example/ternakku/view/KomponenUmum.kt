@@ -78,6 +78,8 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import androidx.compose.ui.unit.sp
+import com.example.ternakku.modeldata.ikonJenis
 
 // ===================== LATAR GRADASI =====================
 @Composable
@@ -208,10 +210,8 @@ fun AvatarHewan(jenis: String, modifier: Modifier = Modifier, ukuran: Dp = 52.dp
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = jenis.trim().take(1).uppercase(),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = CoklatTua
+            text = ikonJenis(jenis),
+            fontSize = (ukuran.value * 0.5f).sp
         )
     }
 }
